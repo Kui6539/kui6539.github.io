@@ -178,13 +178,12 @@
     $("cover-photo").src=thumbnail(pick);
     $("counter").textContent=two(selected+1);
     $("run-time").textContent=pick.time;
-    $("chosen").textContent=pick.title;
-    $("notes").replaceChildren(...pick.notes[state.lang].map(paragraph=>el("p",paragraph)));
-    $("chosen").href=$("cover").href=watchLink(pick);
+    all("#reviews .review").forEach((review,i)=>review.setAttribute("aria-hidden",String(i!==selected)));
+    $("cover").href=watchLink(pick);
     label($("cover"),t("watch")+" · "+pick.title);
     // A decorative meter. No player, audio requests or automatic navigation.
     $("wave").replaceChildren(...Array.from({length:70},(_,i)=>{
-      const bar=el("i"),a=i+index*11;
+      const bar=el("i"),a=i+selected*11;
       bar.style.height=(14+78*Math.abs(Math.sin(a*.23)*Math.cos(a*3.27)))+"%";
       bar.style.animationDelay=-(Math.sin(a*.43)+2)*.86+"s";
       return bar;
@@ -195,10 +194,26 @@
     label($("previous"),t("previous"));label($("following"),t("following"));
     $("previous").onclick=()=>choose(selected-1);
     $("following").onclick=()=>choose(selected+1);
+    // Stack the notes in one grid cell so switching picks never moves the desktop list.
+    $("reviews").replaceChildren(...site.picks.map(pick=>{
+      const review=el("div",undefined,"review");
+      const heading=el("h3",undefined,"pick-title");
+      const title=external(watchLink(pick),pick.title);
+      title.lang="zh-CN";
+      if(pick.title.startsWith("【"))heading.classList.add("bracket");
+      heading.append(title);
+      const notes=el("div",undefined,"notes");
+      notes.setAttribute("role","group");
+      notes.setAttribute("aria-label",t("notes"));
+      notes.append(...pick.notes[state.lang].map(paragraph=>el("p",paragraph)));
+      review.append(heading,notes);
+      return review;
+    }));
     $("playlist").replaceChildren(...site.picks.map((pick,i)=>{
       const row=el("li"),button=el("button"),image=el("img");
       image.src=thumbnail(pick);image.alt="";image.loading="lazy";image.decoding="async";
       const text=el("span",pick.title,"pick-name");text.lang="zh-CN";
+      if(pick.title.startsWith("【"))text.classList.add("bracket");
       const number=two(i+1);
       button.append(image,el("span",number,"serial"),text,el("span",pick.time,"length"));
       label(button,number+" · "+pick.title+" · "+pick.time);

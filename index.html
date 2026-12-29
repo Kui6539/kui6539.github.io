@@ -9,9 +9,9 @@
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/anybody.woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="sections.css">
+  <link rel="stylesheet" href="sections.css?v=2">
   <script defer src="config.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=2"></script>
   <script defer src="fallback.js"></script>
   <script defer src="terrain.js"></script>
   <script defer src="field.js"></script>
@@ -112,25 +112,21 @@
       <a id="opus" target="_blank" rel="noopener noreferrer"><svg><use href="#bilibili"/></svg><span data-ui="article"></span><svg><use href="#launch"/></svg></a>
     </div>
     <div class="collection">
+      <a id="cover" target="_blank" rel="noopener noreferrer">
+        <img id="cover-photo" width="768" height="432" alt="" loading="lazy" decoding="async">
+        <span class="watch"><svg><use href="#play"/></svg><span data-ui="watch"></span></span>
+        <span id="run-time"></span>
+      </a>
       <div class="feature">
-        <a id="cover" target="_blank" rel="noopener noreferrer">
-          <img id="cover-photo" width="768" height="432" alt="" loading="lazy" decoding="async">
-          <span id="run-time"></span>
-          <span class="watch"><svg><use href="#play"/></svg><span data-ui="watch"></span></span>
-        </a>
         <div class="transport">
-          <button id="previous"><svg><use href="#prev"/></svg></button>
           <span class="count"><b id="counter"></b> / 10</span>
-          <button id="following"><svg><use href="#next"/></svg></button>
           <div id="wave" aria-hidden="true"></div>
+          <button id="previous"><svg><use href="#prev"/></svg></button>
+          <button id="following"><svg><use href="#next"/></svg></button>
         </div>
-        <h3 class="pick-title" aria-live="polite"><a id="chosen" target="_blank" rel="noopener noreferrer" lang="zh-CN"></a></h3>
+        <div id="reviews" aria-live="polite" aria-atomic="true"></div>
       </div>
       <ol id="playlist" aria-labelledby="picks-title"></ol>
-      <div class="annotation">
-        <h3 data-ui="notes"></h3>
-        <div id="notes"></div>
-      </div>
     </div>
   </div>
 </section>
