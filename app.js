@@ -292,8 +292,6 @@
     button.querySelector("use").setAttribute("href",state.paused?"#play":"#pause");
     window.dispatchEvent(new Event("viewchange"));
   }
-  // Use the visible portion of each section as the timeline. Stopping or
-  // reversing a scroll never leaves a mask or a delayed entrance running.
   function createMotion(){
     const bar=document.querySelector("header"),main=document.querySelector("main");
     const home=$("home"),research=$("research"),picks=$("picks"),contact=$("contact");
@@ -306,28 +304,91 @@
       const next=value.toFixed(4);
       if(node.style.getPropertyValue(key)!==next)node.style.setProperty(key,next);
     };
+    // Keep the original sections as native snap targets. Only their contents
+    // share the viewport during the dissolve, including the grid and waves.
+    const pair=[picks,contact];
+    let held=false,mix=0,goal=0,frame=0,last=0,enter=1;
+    let lightVeil=0,darkVeil=0;
+    function hold(rects,pickTop,contactTop){
+      // Let long pages keep scrolling under the header during the last
+      // frames. Their natural top is also the position at release.
+      const offsets=[pickTop,contactTop];
+      pair.forEach((screen,i)=>{
+        if(!held){
+          screen.style.setProperty("--held-height",rects[i+2].height+"px");
+          screen.classList.add("blending");
+        }
+        const offset=offsets[i]+"px";
+        if(screen.style.getPropertyValue("--held-top")!==offset)screen.style.setProperty("--held-top",offset);
+      });
+      held=true;
+    }
+    function release(){
+      if(!held)return;
+      for(const screen of pair){
+        screen.classList.remove("blending");
+        screen.style.removeProperty("--held-height");
+        screen.style.removeProperty("--held-top");
+      }
+      held=false;
+    }
+    function paint(){
+      const shade=smooth(.13,.87,mix),light=1-smooth(0,.56,mix);
+      set(bar,"--veil",lightVeil*(1-shade)+darkVeil*shade);
+      set(main,"--dusk",shade);
+      // A direct jump back to Home can pass Picks before the fade finishes.
+      set(main,"--daylight",light);
+      set(bar,"--shade",shade);
+      bar.classList.toggle("dark",shade>.54);
+      set(picks,"--presence",enter*light);
+      set(contact,"--presence",smooth(.44,1,mix));
+    }
+    function advance(now){
+      // Limit the speed even if native smooth scrolling finishes very early.
+      const step=Math.max(0,Math.min(now-last,64))/560;
+      last=now;
+      mix=Math.abs(goal-mix)<=step?goal:mix+Math.sign(goal-mix)*step;
+      paint();
+      frame=mix===goal?0:requestAnimationFrame(advance);
+      if(!frame&&(mix===0||mix===1))release();
+    }
     function scroll(rects){
       const h=innerHeight;
       if(!h)return;
       const moving=canMove();
-      const visible=r=>Math.min(h,r.bottom)-Math.max(0,r.top);
-      const dusk=Math.min(1,Math.max(0,(h-rects[3].top)/Math.min(h,rects[3].height)));
-      // The fixed header clears before the coast reaches its resting position.
+      const visible=r=>(Math.min(h,r.bottom)-Math.max(0,r.top))/Math.min(h,r.height);
+      // Clear the header before the coast reaches its resting position.
       const y=Math.max(0,-rects[0].top)/h;
       const narrow=innerWidth<=700||innerWidth/h<=.8;
       const veil=narrow?smooth(.025,.09,y):smooth(.085,.30,y);
-      set(bar,"--veil",veil);
-      const shade=smooth(.58,.97,dusk);
-      set(bar,"--shade",shade);
-      bar.classList.toggle("dark",shade>.55);
-      set(main,"--dusk",dusk);
-      const leaving=Math.max(0,1-rects[0].bottom/h);
-      set(home,"--presence",moving?1-smooth(.04,.51,leaving):1);
-      for(const [i,section] of [[1,research],[2,picks]]){
-        const r=rects[i],fraction=visible(r)/Math.min(h,r.height);
-        set(section,"--presence",moving?smooth(.035,.7,fraction):1);
+      const pickTop=Math.max(rects[2].top,Math.min(0,h-rects[2].height));
+      lightVeil=veil*smooth(1,14,Math.abs(pickTop));
+      darkVeil=smooth(1,14,-rects[3].top);
+      set(home,"--presence",moving?smooth(.23,.99,visible(rects[0])):1);
+      set(research,"--presence",moving?smooth(.18,.99,visible(rects[1])):1);
+      enter=moving?smooth(.18,.99,(h-rects[2].top)/Math.min(h,rects[2].height)):1;
+
+      // On a long review the transition starts only after its last line.
+      const top=rects[3].top,start=Math.min(h,rects[2].height);
+      const end=Math.max(0,h-rects[3].height);
+      goal=top>=start-1?0:top<=end+1?1:(start-top)/(start-end);
+      if(!moving||document.hidden){
+        cancelAnimationFrame(frame);
+        frame=0;
+        release();
+        mix=goal;
+        paint();
+        if(!moving){
+          set(picks,"--presence",1);
+          set(contact,"--presence",1);
+        }
+        return;
       }
-      set(contact,"--presence",moving?smooth(.07,.62,dusk):1);
+      if(held||mix!==goal)hold(rects,pickTop,Math.min(top,end));
+      if(!frame&&mix!==goal){
+        last=performance.now();
+        frame=requestAnimationFrame(advance);
+      }else if(!frame)paint();
     }
 
     const running=new Set();
@@ -337,7 +398,7 @@
       $("cover").querySelector(".outgoing")?.remove();
     }
     function fade(node,frames,duration,cleanup){
-      const a=node.animate(frames,{duration,easing:"cubic-bezier(.25,.65,.35,1)",fill:"both"});
+      const a=node.animate(frames,{duration,easing:"cubic-bezier(.4,0,.35,1)",fill:"both"});
       running.add(a);
       a.onfinish=()=>{
         cleanup?.();
@@ -358,11 +419,11 @@
         old.loading="eager";
         old.setAttribute("aria-hidden","true");
         $("cover").append(old);
-        fade(old,{opacity:[1,0]},230,()=>old.remove());
+        fade(old,{opacity:[1,0]},340,()=>old.remove());
       }
       photo.src=url;
       const review=$("reviews").querySelector('[aria-hidden="false"]');
-      fade(review,{opacity:[.15,1],transform:["translateY(5px)","translateY(0)"]},240);
+      fade(review,{opacity:[0,1]},320);
     }
     function nav(oldLink,newLink){
       if(!oldLink||!canMove())return;
@@ -381,7 +442,7 @@
       new ResizeObserver(updateNav).observe(main);
       addEventListener("viewchange",updateNav);
     }
-    return {stop,pick,nav,scroll,observe};
+    return {stop,pick,nav,scroll,observe,release};
   }
   function render(){
     document.documentElement.lang=state.lang?"en":"zh-CN";
@@ -430,7 +491,7 @@
   }
   updateNav();
   addEventListener("scroll",updateNav,{passive:true});
-  addEventListener("resize",updateNav);
+  addEventListener("resize",()=>{motion.release();updateNav()});
   // One wheel gesture advances one full page. A tall publication page scrolls
   // normally until its visible edge reaches the viewport.
   let lastWheel=-Infinity,releaseAt=0,sum=0;

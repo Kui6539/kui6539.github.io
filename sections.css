@@ -1,6 +1,6 @@
 /* Featured work and liner notes */
-#picks{background-image:linear-gradient(90deg,#73869009 1px,transparent 1px),linear-gradient(#73869009 1px,transparent 1px);background-size:36px 36px}
-.no-grid #picks{background-image:none}
+#picks .surface{background-image:linear-gradient(90deg,#73869009 1px,transparent 1px),linear-gradient(#73869009 1px,transparent 1px);background-size:36px 36px}
+.no-grid #picks .surface{background-image:none}
 .picks-page{padding-block:calc(var(--head) + 1.4vh) 4.5vh;--gap:clamp(24px,3.4vw,66px)}
 #picks .title{align-items:flex-end;margin-bottom:clamp(20px,3.2vh,42px)}
 #picks .title h2{font-size:clamp(2.2rem,min(3.65vw,5.85vh),4.35rem);margin-top:9px;line-height:1.15}
@@ -108,7 +108,7 @@ html.paused #wave i{animation-play-state:paused!important}
  #playlist{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:3.5vh}
 }
 @media(max-width:700px),(max-aspect-ratio:4/5){
- #picks{align-items:flex-start}
+ #picks .surface{align-items:flex-start}
  .picks-page{width:min(87.6%,540px);padding-block:calc(var(--head) + 2.5svh) 5svh}
  #picks .title{margin-bottom:20px}
  #picks .title h2{font-size:clamp(1.66rem,7.2vw,2.1rem);margin-top:8px}
@@ -256,29 +256,27 @@ html.paused #wave i{animation-play-state:paused!important}
 }
 @media(prefers-reduced-motion:reduce){#wave i{animation:none}}
 
-/* The last two sections share a backdrop. A soft edge moves with the
-   scroll, leaving a solid light or dark background at either end. */
+/* One stationary background spans the viewport. No edge travels across it. */
 main{isolation:isolate;background:#f3f5f4}
 main::before{
- content:"";position:fixed;inset:0 0 -50%;z-index:-1;pointer-events:none;
- background:radial-gradient(ellipse 55% 72% at 80% 72%,#2a3035 0,#15191b 90%);
- mask-image:linear-gradient(transparent,#0002 7%,#000e 26%,#000 33.334%);
- transform:translateY(calc(66.6667% - var(--dusk,0)*100%));
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(ellipse 55% 108% at 80% 58%,#2a3035 0,#15191b 90%);
+ opacity:var(--dusk,0);
 }
 header{--shade:0;--veil:0}
 header a,header button{transition-property:transform}
 header::before{
- content:"";position:absolute;inset:0 0 -12px;z-index:-1;pointer-events:none;
- background:color-mix(in srgb,#f6f7f5,#15191b calc(var(--shade)*100%));
- mask-image:linear-gradient(#000 calc(100% - 19px),transparent);
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:color-mix(in srgb,#f3f5f4,#15191b calc(var(--shade)*100%));
  opacity:calc(var(--veil)*.97);
 }
 header.dark{color:white}
 header #custom:not(:hover){background:rgb(255 255 255 / calc(.6 - var(--shade)*.53))}
-#home .profile,#home .horizon,#research .page,#picks .picks-page,#contact{opacity:var(--presence,1)}
-#research .page,#picks .picks-page,.portrait{
- transform:translateY(calc((1 - var(--presence,1))*9px));
-}
+#home,#research{opacity:var(--daylight,1)}
+#home .profile,#home .horizon,#research .page,.surface{opacity:var(--presence,1)}
+.surface{position:relative;isolation:isolate;align-self:stretch;display:flex;align-items:center;width:100%}
+.screen.blending{height:var(--held-height);overflow:visible;pointer-events:none}
+.blending>.surface{position:fixed;inset-inline:0;top:var(--held-top);height:var(--held-height)}
 #contact{color:#fcfcfc}
 .outgoing{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 html.paused{scroll-behavior:auto}

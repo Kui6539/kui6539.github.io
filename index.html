@@ -9,9 +9,9 @@
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/anybody.woff2" crossorigin>
   <link rel="stylesheet" href="style.css?v=4">
-  <link rel="stylesheet" href="sections.css?v=4">
+  <link rel="stylesheet" href="sections.css?v=5">
   <script defer src="config.js?v=3"></script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="app.js?v=5"></script>
   <script defer src="fallback.js"></script>
   <script defer src="terrain.js"></script>
   <script defer src="field.js"></script>
@@ -106,52 +106,56 @@
   </div>
 </section>
 <section id="picks" class="screen" aria-labelledby="picks-title">
-  <div class="page picks-page">
-    <div class="title">
-      <div><span class="kicker">BILIBILI / 2026</span><h2 id="picks-title" data-ui="selection"></h2></div>
-      <a id="opus" target="_blank" rel="noopener noreferrer"><svg><use href="#bilibili"/></svg><span data-ui="article"></span><svg><use href="#launch"/></svg></a>
-    </div>
-    <div class="collection">
-      <a id="cover" target="_blank" rel="noopener noreferrer">
-        <img id="cover-photo" width="768" height="432" alt="" loading="lazy" decoding="async">
-        <span class="watch"><svg><use href="#play"/></svg><span data-ui="watch"></span></span>
-        <span id="run-time"></span>
-      </a>
-      <div class="feature">
-        <div class="transport">
-          <span class="count"><b id="counter"></b> / 10</span>
-          <div id="wave" aria-hidden="true"></div>
-          <button id="previous"><svg><use href="#prev"/></svg></button>
-          <button id="following"><svg><use href="#next"/></svg></button>
-        </div>
-        <div id="reviews" aria-live="polite" aria-atomic="true"></div>
+  <div class="surface">
+    <div class="page picks-page">
+      <div class="title">
+        <div><span class="kicker">BILIBILI / 2026</span><h2 id="picks-title" data-ui="selection"></h2></div>
+        <a id="opus" target="_blank" rel="noopener noreferrer"><svg><use href="#bilibili"/></svg><span data-ui="article"></span><svg><use href="#launch"/></svg></a>
       </div>
-      <ol id="playlist" aria-labelledby="picks-title"></ol>
+      <div class="collection">
+        <a id="cover" target="_blank" rel="noopener noreferrer">
+          <img id="cover-photo" width="768" height="432" alt="" loading="lazy" decoding="async">
+          <span class="watch"><svg><use href="#play"/></svg><span data-ui="watch"></span></span>
+          <span id="run-time"></span>
+        </a>
+        <div class="feature">
+          <div class="transport">
+            <span class="count"><b id="counter"></b> / 10</span>
+            <div id="wave" aria-hidden="true"></div>
+            <button id="previous"><svg><use href="#prev"/></svg></button>
+            <button id="following"><svg><use href="#next"/></svg></button>
+          </div>
+          <div id="reviews" aria-live="polite" aria-atomic="true"></div>
+        </div>
+        <ol id="playlist" aria-labelledby="picks-title"></ol>
+      </div>
     </div>
   </div>
 </section>
 <section id="contact" class="screen" aria-labelledby="contact-title">
-  <canvas id="tides" aria-hidden="true"></canvas>
-  <div class="page contact-page">
-    <div class="network">
-      <div class="title"><div><span class="kicker">CONTACT</span><h2 id="contact-title" data-ui="connect"></h2></div></div>
-      <div id="social"></div>
-      <div class="mail-row">
-        <a id="email"><svg><use href="#mail"/></svg><span></span></a>
-        <button id="mail-copy"><svg><use href="#copy"/></svg></button>
+  <div class="surface">
+    <canvas id="tides" aria-hidden="true"></canvas>
+    <div class="page contact-page">
+      <div class="network">
+        <div class="title"><div><span class="kicker">CONTACT</span><h2 id="contact-title" data-ui="connect"></h2></div></div>
+        <div id="social"></div>
+        <div class="mail-row">
+          <a id="email"><svg><use href="#mail"/></svg><span></span></a>
+          <button id="mail-copy"><svg><use href="#copy"/></svg></button>
+        </div>
       </div>
+      <figure class="portrait">
+        <div class="photo">
+          <img id="avatar" src="assets/avatar.jpg" width="443" height="444" alt="Tsurumi Aoi 的头像" loading="lazy" decoding="async">
+        </div>
+        <figcaption id="portrait-name"></figcaption>
+      </figure>
+      <aside class="friends" aria-labelledby="friends-heading">
+        <h3 id="friends-heading" data-ui="friends"></h3>
+        <div id="friend-list"></div>
+      </aside>
+      <div class="end"><span>© <span id="signature"></span></span><a href="#home" data-ui="top"></a></div>
     </div>
-    <figure class="portrait">
-      <div class="photo">
-        <img id="avatar" src="assets/avatar.jpg" width="443" height="444" alt="Tsurumi Aoi 的头像" loading="lazy" decoding="async">
-      </div>
-      <figcaption id="portrait-name"></figcaption>
-    </figure>
-    <aside class="friends" aria-labelledby="friends-heading">
-      <h3 id="friends-heading" data-ui="friends"></h3>
-      <div id="friend-list"></div>
-    </aside>
-    <div class="end"><span>© <span id="signature"></span></span><a href="#home" data-ui="top"></a></div>
   </div>
 </section>
 </main>
