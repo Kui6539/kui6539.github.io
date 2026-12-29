@@ -1,7 +1,7 @@
 // 修改账号、论文和初始画面后刷新网页。小红书的 profile 必须填用户主页分享链接，不能用小红书号拼接。
 window.PROFILE = {
   name: "Tsurumi Aoi",
-  tagline: ["头脑，比天空辽阔。", "The Brain—is wider than the Sky—"],
+  tagline: ["头脑，比天空辽阔。", "The brain is wider than the sky."],
   email: "Kui6539@outlook.com",
   friends: [
     {owner:"Mauris-Chueng", domain:"mauris-chueng.github.io"},
