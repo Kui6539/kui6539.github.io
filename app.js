@@ -181,7 +181,7 @@
     all("#reviews .review").forEach((review,i)=>review.setAttribute("aria-hidden",String(i!==selected)));
     $("cover").href=watchLink(pick);
     label($("cover"),t("watch")+" · "+pick.title);
-    motion.pick($("cover-photo"),thumbnail(pick),selected===previous?0:Math.sign(index-previous));
+    motion.pick($("cover-photo"),thumbnail(pick),selected!==previous);
     // Do not let scroll snapping follow the bottom of a growing review.
     if(pinned)$("picks").scrollIntoView({block:"start",behavior:"instant"});
     // A decorative meter. No player, audio requests or automatic navigation.
@@ -192,7 +192,22 @@
       return bar;
     }));
   }
+  // Both title locations keep the full text. Measure at the normal size
+  // and shrink only when the line would exceed its available width.
+  const fitTitles=new ResizeObserver(entries=>{
+    const boxes=entries.filter(e=>e.contentRect.width>0);
+    for(const {target} of boxes)target.firstElementChild.style.fontSize="";
+    const sizes=boxes.map(({target,contentRect})=>{
+      const line=target.firstElementChild.getBoundingClientRect();
+      const indent=line.left-target.getBoundingClientRect().left;
+      return (contentRect.width-indent-1)/line.width;
+    });
+    boxes.forEach(({target},i)=>{
+      if(sizes[i]<1)target.firstElementChild.style.fontSize=Math.max(.55,sizes[i]).toFixed(4)+"em";
+    });
+  });
   function picks(){
+    fitTitles.disconnect();
     $("opus").href=site.opus;
     label($("previous"),t("previous"));label($("following"),t("following"));
     $("previous").onclick=()=>choose(selected-1);
@@ -215,7 +230,8 @@
     $("playlist").replaceChildren(...site.picks.map((pick,i)=>{
       const row=el("li"),button=el("button"),image=el("img");
       image.src=thumbnail(pick);image.alt="";image.loading="lazy";image.decoding="async";
-      const text=el("span",pick.title,"pick-name");text.lang="zh-CN";
+      const text=el("span",undefined,"pick-name");text.lang="zh-CN";
+      text.append(el("span",pick.title));
       if(pick.title.startsWith("【"))text.classList.add("bracket");
       const number=two(i+1);
       button.append(image,el("span",number,"serial"),text,el("span",pick.time,"length"));
@@ -231,6 +247,7 @@
       return row;
     }));
     choose(selected);
+    for(const box of all(".pick-title,.pick-name"))fitTitles.observe(box);
   }
   function contacts(){
     $("email").href="mailto:"+site.email;
@@ -275,129 +292,97 @@
     button.querySelector("use").setAttribute("href",state.paused?"#play":"#pause");
     window.dispatchEvent(new Event("viewchange"));
   }
-  // Page and pick transitions share a single, interruptible set of animations.
-  // Final content is always in the DOM, including when motion is disabled.
+  // Use the visible portion of each section as the timeline. Stopping or
+  // reversing a scroll never leaves a mask or a delayed entrance running.
   function createMotion(){
-    const running=new Map();
-    const ease="cubic-bezier(.2,.76,.22,1)";
-    const glide="cubic-bezier(.48,.03,.2,1)";
-    const enabled=()=>!state.paused&&!reduce.matches&&!panel.open&&!document.hidden&&!!Element.prototype.animate;
-    function play(node,frames,duration,delay=0,easing=ease,temporary=false){
-      const animation=node.animate(frames,{duration,delay,easing,fill:temporary?"both":"backwards"});
-      const done=()=>{
-        running.delete(animation);
-        if(temporary)node.remove();
-      };
-      running.set(animation,node);
-      animation.onfinish=animation.oncancel=done;
-    }
-    function stop(root){
-      for(const [animation,node] of running){
-        if(root&&!root.contains(node))continue;
-        animation.cancel();
-        running.delete(animation);
-        if(node.classList.contains("transient"))node.remove();
+    const bar=document.querySelector("header"),main=document.querySelector("main");
+    const home=$("home"),research=$("research"),picks=$("picks"),contact=$("contact");
+    const canMove=()=>!state.paused&&!reduce.matches;
+    const smooth=(a,b,x)=>{
+      const t=Math.min(1,Math.max(0,(x-a)/(b-a)));
+      return t*t*(3-2*t);
+    };
+    const set=(node,key,value)=>{
+      const next=value.toFixed(4);
+      if(node.style.getPropertyValue(key)!==next)node.style.setProperty(key,next);
+    };
+    function scroll(rects){
+      const h=innerHeight;
+      if(!h)return;
+      const moving=canMove();
+      const visible=r=>Math.min(h,r.bottom)-Math.max(0,r.top);
+      const dusk=Math.min(1,Math.max(0,(h-rects[3].top)/Math.min(h,rects[3].height)));
+      // The fixed header clears before the coast reaches its resting position.
+      const y=Math.max(0,-rects[0].top)/h;
+      const narrow=innerWidth<=700||innerWidth/h<=.8;
+      const veil=narrow?smooth(.025,.09,y):smooth(.085,.30,y);
+      set(bar,"--veil",veil);
+      const shade=smooth(.58,.97,dusk);
+      set(bar,"--shade",shade);
+      bar.classList.toggle("dark",shade>.55);
+      set(main,"--dusk",dusk);
+      const leaving=Math.max(0,1-rects[0].bottom/h);
+      set(home,"--presence",moving?1-smooth(.04,.51,leaving):1);
+      for(const [i,section] of [[1,research],[2,picks]]){
+        const r=rects[i],fraction=visible(r)/Math.min(h,r.height);
+        set(section,"--presence",moving?smooth(.035,.7,fraction):1);
       }
+      set(contact,"--presence",moving?smooth(.07,.62,dusk):1);
     }
-    function rise(node,delay,dy=20,dx=0,duration=460){
-      play(node,{opacity:[0,1],transform:["translate("+dx+"px,"+dy+"px)","translate(0,0)"]},duration,delay);
+
+    const running=new Set();
+    function stop(){
+      for(const animation of running)animation.cancel();
+      running.clear();
+      $("cover").querySelector(".outgoing")?.remove();
     }
-    // A sloping edge travels with the mask. Percentages keep both perfectly
-    // aligned without measuring the image, even while the viewport resizes.
-    function sweep(node,delay,duration,direction=1,old=null){
-      const point=(x,y)=>(direction>0?x:100-x)+"% "+y+"%";
-      const mask=(x,edge)=>"polygon("+[point(edge,0),point(x+7,0),point(x-7,100),point(edge,100)].join(",")+")";
-      const strip=x=>"polygon("+[point(x+3,0),point(x+7,0),point(x-7,100),point(x-11,100)].join(",")+")";
-      const edge=old?100:0;
-      play(old||node,{clipPath:[mask(-8,edge),mask(112,edge)]},duration,delay,glide,!!old);
-      const band=el("span",undefined,"sweep transient");
-      band.setAttribute("aria-hidden","true");
-      node.append(band);
-      play(band,{clipPath:[strip(-8),strip(112)]},duration,delay,glide,true);
+    function fade(node,frames,duration,cleanup){
+      const a=node.animate(frames,{duration,easing:"cubic-bezier(.25,.65,.35,1)",fill:"both"});
+      running.add(a);
+      a.onfinish=()=>{
+        cleanup?.();
+        running.delete(a);
+        a.cancel();
+      };
     }
-    function enter(section,back){
-      if(!enabled())return;
-      stop(section);
-      const dir=back?-1:1;
-      if(section.id==="home"){
-        all("#name span").forEach((s,i)=>rise(s,100+i*75,dir*26,-10,540));
-        rise($("tagline"),255,dir*12);
-        rise(section.querySelector(".horizon"),170,dir*12);
+    function pick(photo,url,changed){
+      stop();
+      if(!changed||!canMove()||panel.open||document.hidden||!photo.animate){
+        photo.src=url;
         return;
       }
-      rise(section.querySelector(".kicker"),75,0,-16);
-      sweep(section.querySelector("h2"),110,480,dir);
-      if(section.id==="research"){
-        play($("lattice"),{clipPath:["inset(0 100% 0 0)","inset(0)"]},570,155,glide);
-        const rows=all("#papers article");
-        if(back)rows.reverse();
-        rows.forEach((row,i)=>{
-          const delay=165+105*i;
-          rise(row,delay,dir*24,0,510);
-          rise(row.querySelector(".date"),delay+65,0,-16,360);
-        });
-        const trace=el("span",undefined,"trace transient");
-        $("papers").append(trace);
-        play(trace,{transform:["scaleX(0)","scaleX(1)","scaleX(1)"],opacity:[1,1,0]},650,100,glide,true);
-        rise(section.querySelector(".next"),360,dir*10);
-      }else if(section.id==="picks"){
-        rise($("opus"),100,0,16);
-        sweep($("cover"),130,530,dir);
-        rise(section.querySelector(".transport"),170,dir*14);
-        rise($("reviews"),220,dir*16);
-        all("#playlist li").forEach((row,i)=>rise(row,240+(i%5)*37,dir*16,0,370));
-      }else if(section.id==="contact"){
-        sweep($("avatar").parentElement,135,540,dir);
-        all("#social .account,.mail-row").forEach((row,i)=>rise(row,140+i*48,dir*14,0,420));
-        rise(section.querySelector(".friends"),295,dir*12);
-      }
-    }
-    function pick(photo,url,dir){
-      stop($("picks"));
-      if(!dir||!enabled()){photo.src=url;return}
-      const cover=$("cover");
-      const old=photo.complete&&photo.naturalWidth?photo.cloneNode():null;
-      if(old){
+      if(photo.complete&&photo.naturalWidth){
+        const old=photo.cloneNode();
         old.removeAttribute("id");
-        old.className="outgoing transient";
+        old.className="outgoing";
         old.loading="eager";
         old.setAttribute("aria-hidden","true");
-        cover.append(old);
-        sweep(cover,0,455,dir,old);
+        $("cover").append(old);
+        fade(old,{opacity:[1,0]},230,()=>old.remove());
       }
       photo.src=url;
-      play(photo,{transform:["scale(1.045)","scale(1)"]},530);
-      rise($("counter"),0,dir*9,0,220);
-      rise($("run-time"),65,0,dir*10,240);
       const review=$("reviews").querySelector('[aria-hidden="false"]');
-      rise(review.querySelector("h3"),35,0,dir*19,340);
-      review.querySelectorAll("p").forEach((p,i)=>rise(p,75+i*32,7,dir*9,335));
-      play($("wave"),{transform:["scaleY(.15)","scaleY(1.1)","scaleY(1)"]},390);
+      fade(review,{opacity:[.15,1],transform:["translateY(5px)","translateY(0)"]},240);
     }
     function nav(oldLink,newLink){
-      if(!oldLink||!enabled())return;
+      if(!oldLink||!canMove())return;
       const from=oldLink.getBoundingClientRect(),to=newLink.getBoundingClientRect();
       if(!to.width)return;
       newLink.style.setProperty("--from-x",(from.left-to.left)+"px");
       newLink.style.setProperty("--from-width",from.width/to.width);
     }
     function observe(){
-      const observer=new IntersectionObserver(entries=>{
-        for(const entry of entries){
-          const section=entry.target;
-          if(!entry.isIntersecting){stop(section);continue}
-          if(section.id==="picks"){
-            for(const img of all("#playlist img"))img.loading="eager";
-          }
-          enter(section,entry.boundingClientRect.top< -1);
-        }
-      },{rootMargin:"-2px 0px"});
-      screens.forEach(section=>observer.observe(section));
+      new IntersectionObserver(entries=>{
+        if(entries.some(entry=>entry.isIntersecting)){
+          for(const img of all("#playlist img"))img.loading="eager";
+        }else stop();
+      },{rootMargin:"50% 0px"}).observe(picks);
       document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
+      new ResizeObserver(updateNav).observe(main);
+      addEventListener("viewchange",updateNav);
     }
-    return {stop,pick,nav,observe};
+    return {stop,pick,nav,scroll,observe};
   }
-
   function render(){
     document.documentElement.lang=state.lang?"en":"zh-CN";
     document.title=site.name+" · "+t("personal");
@@ -431,11 +416,12 @@
   render();
 
   const screens=all(".screen"),links=all("nav a");
-  const current=()=>screens.reduce((i,sec,index)=>sec.getBoundingClientRect().top<=innerHeight*.42?index:i,0);
+  const bounds=()=>screens.map(s=>s.getBoundingClientRect());
+  const current=(rects=bounds())=>rects.reduce((i,r,index)=>r.top<=innerHeight*.42?index:i,0);
   let active=-1;
   function updateNav(){
-    const i=current();
-    document.body.classList.toggle("scrolled",scrollY>2);
+    const rects=bounds(),i=current(rects);
+    motion.scroll(rects);
     if(i===active)return;
     motion.nav(links[active],links[i]);
     active=i;
@@ -453,7 +439,7 @@
     if(direction===1&&r.bottom>innerHeight+3||direction===-1&&r.top< -3)return false;
     const dest=screens[i+direction];
     if(!dest)return false;
-    dest.scrollIntoView({block:direction===1?"start":"end",behavior:reduce.matches||state.paused?"instant":"smooth"});
+    dest.scrollIntoView({block:direction===1||dest===screens[0]?"start":"end",behavior:reduce.matches||state.paused?"instant":"smooth"});
     return true;
   }
   window.addEventListener("wheel",e=>{
