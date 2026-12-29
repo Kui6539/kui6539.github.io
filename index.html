@@ -8,14 +8,14 @@
   <meta name="description" content="Tsurumi Aoi 的个人主页，收录科研成果、2026 年音 MAD 十选和联系方式。">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/anybody.woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=4">
-  <link rel="stylesheet" href="sections.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="sections.css?v=6">
   <script defer src="config.js?v=3"></script>
-  <script defer src="app.js?v=5"></script>
+  <script defer src="app.js?v=6"></script>
   <script defer src="fallback.js"></script>
   <script defer src="terrain.js"></script>
-  <script defer src="field.js"></script>
-  <script defer src="tides.js"></script>
+  <script defer src="field.js?v=6"></script>
+  <script defer src="tides.js?v=6"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -99,10 +99,12 @@
   </div>
 </section>
 <section id="research" class="screen" aria-labelledby="publication-title">
-  <div class="page">
-    <div class="title"><div><span class="kicker">PUBLICATIONS</span><h2 id="publication-title" data-ui="paperTitle"></h2></div><svg id="lattice" viewBox="0 0 280 74" aria-hidden="true"></svg></div>
-    <div id="papers"></div>
-    <a href="#picks" class="scroll next"><i class="mouse"></i><span data-ui="selection"></span></a>
+  <div class="surface">
+    <div class="page">
+      <div class="title"><div><span class="kicker">PUBLICATIONS</span><h2 id="publication-title" data-ui="paperTitle"></h2></div><svg id="lattice" viewBox="0 0 280 74" aria-hidden="true"></svg></div>
+      <div id="papers"></div>
+      <a href="#picks" class="scroll next"><i class="mouse"></i><span data-ui="selection"></span></a>
+    </div>
   </div>
 </section>
 <section id="picks" class="screen" aria-labelledby="picks-title">
@@ -140,7 +142,7 @@
         <div class="title"><div><span class="kicker">CONTACT</span><h2 id="contact-title" data-ui="connect"></h2></div></div>
         <div id="social"></div>
         <div class="mail-row">
-          <a id="email"><svg><use href="#mail"/></svg><span></span></a>
+          <a id="email"><svg><use href="#mail"/></svg><span></span><strong data-ui="mailLabel"></strong><svg class="launch"><use href="#launch"/></svg></a>
           <button id="mail-copy"><svg><use href="#copy"/></svg></button>
         </div>
       </div>
@@ -168,6 +170,7 @@
     <fieldset><legend data-ui="color"></legend><div id="colors"></div></fieldset>
     <fieldset><legend data-ui="font"></legend><div id="fonts"></div></fieldset>
     <label class="switch"><span data-ui="grid"></span><input type="checkbox" id="grid"></label>
+    <label class="switch"><span data-ui="motionLabel"></span><input type="checkbox" id="enable-motion"></label>
     <p class="small" data-ui="save"></p>
     <div class="options"><button id="reset" data-ui="reset"></button><button id="done" data-ui="done"></button></div>
     <p class="credit"><a href="https://github.com/Yhmx6/YHMX" target="_blank" rel="noopener noreferrer">YHMX</a> / <a href="assets/LICENSE-YHMX.txt" target="_blank">MIT</a> · <a href="assets/LICENSE-three.txt" target="_blank">Three.js</a></p>

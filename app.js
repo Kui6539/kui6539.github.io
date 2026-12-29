@@ -13,7 +13,7 @@
     paperTitle:["科研成果","Publications"],appearance:["外观设置","Appearance"],close:["关闭","Close"],
     pause:["暂停动画","Pause"],resume:["继续动画","Resume"],coast:["海岸环线","Coastal railway"],
     discover:["滚动探索","Scroll to explore"],top:["回到首页","Back to top"],
-    browser:["网页版","Website"],app:["打开 App","Open app"],
+    motionLabel:["开启动画","Enable motion"],mailLabel:["发邮件","Email"],app:["打开 App","Open app"],
     avatar:[" 的头像","’s avatar"],
     bili:["哔哩哔哩","Bilibili"],red:["小红书","RedNote"],weibo:["微博","Weibo"],music:["网易云音乐","NetEase Music"],
     open:["访问主页","Profile"],copied:["已复制","Copied"],citation:["复制引文","Copy citation"],
@@ -30,6 +30,7 @@
   const initial={lang:0,paused:reduce.matches,...site.appearance};
   let state={...initial,...memory};
   delete state.station;
+  if(reduce.matches&&!state.motionChoice)state.paused=true;
   const t=k=>strings[k][state.lang];
   const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{}};
   const el=(tag,text,cls)=>{
@@ -74,7 +75,7 @@
   }
   function copyButton(text,key,cls){
     const btn=el("button",undefined,cls);btn.append(icon("copy"),el("span",t(key)));
-    btn.onclick=()=>copy(text,btn);return btn;
+    label(btn,t(key));btn.onclick=()=>copy(text,btn);return btn;
   }
   function papers(){
     $("papers").replaceChildren(...site.papers.map(paper=>{
@@ -153,14 +154,10 @@
       main.append(icon(id),details);
       const native=canLaunch&&url&&app;
       if(url)main.append(el("span",t(native?"app":"open"),"visit"));
+      main.append(icon("launch"));
       entry.append(main);
-      if(native){
-        bindApp(main,...app);
-        const web=external(url,t("browser"),"web");
-        label(web,name+" · "+t("browser"));
-        web.addEventListener("click",()=>cancelLaunch?.());
-        entry.append(web);
-      }else if(url)main.addEventListener("click",()=>cancelLaunch?.());
+      if(native)bindApp(main,...app);
+      else if(url)main.addEventListener("click",()=>cancelLaunch?.());
       return entry;
     }));
   }
@@ -172,7 +169,7 @@
     const list=site.picks,previous=selected;
     selected=(index+list.length)%list.length;
     const pick=list[selected];
-    const pinned=selected!==previous&&Math.abs($("picks").getBoundingClientRect().top)<2;
+    const direction=selected===previous?0:Math.sign(index-previous);
     const buttons=all("#playlist button");
     buttons.forEach((button,i)=>pressed(button,i===selected));
     if(focus)buttons[selected].focus({preventScroll:true});
@@ -181,9 +178,7 @@
     all("#reviews .review").forEach((review,i)=>review.setAttribute("aria-hidden",String(i!==selected)));
     $("cover").href=watchLink(pick);
     label($("cover"),t("watch")+" · "+pick.title);
-    motion.pick($("cover-photo"),thumbnail(pick),selected!==previous);
-    // Do not let scroll snapping follow the bottom of a growing review.
-    if(pinned)$("picks").scrollIntoView({block:"start",behavior:"instant"});
+    motion.pick($("cover-photo"),thumbnail(pick),previous,direction);
     // A decorative meter. No player, audio requests or automatic navigation.
     $("wave").replaceChildren(...Array.from({length:70},(_,i)=>{
       const bar=el("i"),a=i+selected*11;
@@ -286,6 +281,7 @@
   const motion=createMotion();
   function refreshMotion(){
     motion.stop();
+    $("enable-motion").checked=!state.paused;
     const button=$("motion");
     label(button,t(state.paused?"resume":"pause"));
     document.documentElement.classList.toggle("paused",state.paused);
@@ -293,112 +289,15 @@
     window.dispatchEvent(new Event("viewchange"));
   }
   function createMotion(){
-    const bar=document.querySelector("header"),main=document.querySelector("main");
-    const home=$("home"),research=$("research"),picks=$("picks"),contact=$("contact");
-    const canMove=()=>!state.paused&&!reduce.matches;
-    const smooth=(a,b,x)=>{
-      const t=Math.min(1,Math.max(0,(x-a)/(b-a)));
-      return t*t*(3-2*t);
-    };
-    const set=(node,key,value)=>{
-      const next=value.toFixed(4);
-      if(node.style.getPropertyValue(key)!==next)node.style.setProperty(key,next);
-    };
-    // Keep the original sections as native snap targets. Only their contents
-    // share the viewport during the dissolve, including the grid and waves.
-    const pair=[picks,contact];
-    let held=false,mix=0,goal=0,frame=0,last=0,enter=1;
-    let lightVeil=0,darkVeil=0;
-    function hold(rects,pickTop,contactTop){
-      // Let long pages keep scrolling under the header during the last
-      // frames. Their natural top is also the position at release.
-      const offsets=[pickTop,contactTop];
-      pair.forEach((screen,i)=>{
-        if(!held){
-          screen.style.setProperty("--held-height",rects[i+2].height+"px");
-          screen.classList.add("blending");
-        }
-        const offset=offsets[i]+"px";
-        if(screen.style.getPropertyValue("--held-top")!==offset)screen.style.setProperty("--held-top",offset);
-      });
-      held=true;
-    }
-    function release(){
-      if(!held)return;
-      for(const screen of pair){
-        screen.classList.remove("blending");
-        screen.style.removeProperty("--held-height");
-        screen.style.removeProperty("--held-top");
-      }
-      held=false;
-    }
-    function paint(){
-      const shade=smooth(.13,.87,mix),light=1-smooth(0,.56,mix);
-      set(bar,"--veil",lightVeil*(1-shade)+darkVeil*shade);
-      set(main,"--dusk",shade);
-      // A direct jump back to Home can pass Picks before the fade finishes.
-      set(main,"--daylight",light);
-      set(bar,"--shade",shade);
-      bar.classList.toggle("dark",shade>.54);
-      set(picks,"--presence",enter*light);
-      set(contact,"--presence",smooth(.44,1,mix));
-    }
-    function advance(now){
-      // Limit the speed even if native smooth scrolling finishes very early.
-      const step=Math.max(0,Math.min(now-last,64))/560;
-      last=now;
-      mix=Math.abs(goal-mix)<=step?goal:mix+Math.sign(goal-mix)*step;
-      paint();
-      frame=mix===goal?0:requestAnimationFrame(advance);
-      if(!frame&&(mix===0||mix===1))release();
-    }
-    function scroll(rects){
-      const h=innerHeight;
-      if(!h)return;
-      const moving=canMove();
-      const visible=r=>(Math.min(h,r.bottom)-Math.max(0,r.top))/Math.min(h,r.height);
-      // Clear the header before the coast reaches its resting position.
-      const y=Math.max(0,-rects[0].top)/h;
-      const narrow=innerWidth<=700||innerWidth/h<=.8;
-      const veil=narrow?smooth(.025,.09,y):smooth(.085,.30,y);
-      const pickTop=Math.max(rects[2].top,Math.min(0,h-rects[2].height));
-      lightVeil=veil*smooth(1,14,Math.abs(pickTop));
-      darkVeil=smooth(1,14,-rects[3].top);
-      set(home,"--presence",moving?smooth(.23,.99,visible(rects[0])):1);
-      set(research,"--presence",moving?smooth(.18,.99,visible(rects[1])):1);
-      enter=moving?smooth(.18,.99,(h-rects[2].top)/Math.min(h,rects[2].height)):1;
-
-      // On a long review the transition starts only after its last line.
-      const top=rects[3].top,start=Math.min(h,rects[2].height);
-      const end=Math.max(0,h-rects[3].height);
-      goal=top>=start-1?0:top<=end+1?1:(start-top)/(start-end);
-      if(!moving||document.hidden){
-        cancelAnimationFrame(frame);
-        frame=0;
-        release();
-        mix=goal;
-        paint();
-        if(!moving){
-          set(picks,"--presence",1);
-          set(contact,"--presence",1);
-        }
-        return;
-      }
-      if(held||mix!==goal)hold(rects,pickTop,Math.min(top,end));
-      if(!frame&&mix!==goal){
-        last=performance.now();
-        frame=requestAnimationFrame(advance);
-      }else if(!frame)paint();
-    }
-
     const running=new Set();
     function stop(){
       for(const animation of running)animation.cancel();
       running.clear();
       $("cover").querySelector(".outgoing")?.remove();
+      $("reviews").querySelector(".departing")?.classList.remove("departing");
     }
-    function fade(node,frames,duration,cleanup){
-      const a=node.animate(frames,{duration,easing:"cubic-bezier(.4,0,.35,1)",fill:"both"});
+    function play(node,keys,duration,delay=0,cleanup){
+      const a=node.animate(keys,{duration,delay,easing:"cubic-bezier(.24,.66,.28,1)",fill:"both"});
       running.add(a);
       a.onfinish=()=>{
         cleanup?.();
@@ -406,12 +305,15 @@
         a.cancel();
       };
     }
-    function pick(photo,url,changed){
+    function pick(photo,url,previous,direction){
       stop();
-      if(!changed||!canMove()||panel.open||document.hidden||!photo.animate){
+      if(!direction||state.paused||panel.open||document.hidden||!photo.animate){
         photo.src=url;
         return;
       }
+      const oldReview=$("reviews").children[previous],review=$("reviews").children[selected];
+      oldReview.classList.add("departing");
+      play(oldReview,{opacity:[1,0],translate:["0",(-direction*20)+"px 0"]},185,0,()=>oldReview.classList.remove("departing"));
       if(photo.complete&&photo.naturalWidth){
         const old=photo.cloneNode();
         old.removeAttribute("id");
@@ -419,30 +321,22 @@
         old.loading="eager";
         old.setAttribute("aria-hidden","true");
         $("cover").append(old);
-        fade(old,{opacity:[1,0]},340,()=>old.remove());
+        play(old,{opacity:[1,0],translate:["0",(-direction*26)+"px 0"]},420,0,()=>old.remove());
       }
       photo.src=url;
-      const review=$("reviews").querySelector('[aria-hidden="false"]');
-      fade(review,{opacity:[0,1]},320);
+      play(photo,{transform:["scale(1.075) translateX("+(direction*2)+"%)","none"]},620);
+      play($("counter"),{opacity:[0,1],translate:["0 "+(direction*11)+"px","0"]},310);
+      play(review.firstElementChild,{opacity:[0,1],translate:[direction*28+"px 0","0"]},420,120);
+      play(review.lastElementChild,{opacity:[0,1],translate:["0 16px","0"]},460,185);
     }
     function nav(oldLink,newLink){
-      if(!oldLink||!canMove())return;
+      if(!oldLink||state.paused)return;
       const from=oldLink.getBoundingClientRect(),to=newLink.getBoundingClientRect();
       if(!to.width)return;
       newLink.style.setProperty("--from-x",(from.left-to.left)+"px");
       newLink.style.setProperty("--from-width",from.width/to.width);
     }
-    function observe(){
-      new IntersectionObserver(entries=>{
-        if(entries.some(entry=>entry.isIntersecting)){
-          for(const img of all("#playlist img"))img.loading="eager";
-        }else stop();
-      },{rootMargin:"50% 0px"}).observe(picks);
-      document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
-      new ResizeObserver(updateNav).observe(main);
-      addEventListener("viewchange",updateNav);
-    }
-    return {stop,pick,nav,scroll,observe,release};
+    return {stop,pick,nav};
   }
   function render(){
     document.documentElement.lang=state.lang?"en":"zh-CN";
@@ -471,58 +365,157 @@
   $("grid").onchange=e=>{state.grid=e.target.checked;applyStyle();save()};
   $("reset").onclick=()=>{state={...initial,lang:state.lang};render();save()};
   $("lang").onclick=()=>{state.lang=1-state.lang;render();save()};
-  $("motion").onclick=()=>{state.paused=!state.paused;refreshMotion();save()};
+  function setMotion(on){
+    state.paused=!on;state.motionChoice=true;refreshMotion();save();
+  }
+  $("motion").onclick=()=>setMotion(state.paused);
+  $("enable-motion").onchange=e=>setMotion(e.target.checked);
   reduce.addEventListener("change",e=>{state.paused=e.matches;refreshMotion()});
-  window.aoiView=()=>({paused:state.paused,covered:panel.open});
+  window.aoiView=()=>({paused:state.paused,covered:panel.open,screen:document.body.dataset.screen});
   render();
 
-  const screens=all(".screen"),links=all("nav a");
-  const bounds=()=>screens.map(s=>s.getBoundingClientRect());
-  const current=(rects=bounds())=>rects.reduce((i,r,index)=>r.top<=innerHeight*.42?index:i,0);
-  let active=-1;
-  function updateNav(){
-    const rects=bounds(),i=current(rects);
-    motion.scroll(rects);
-    if(i===active)return;
-    motion.nav(links[active],links[i]);
-    active=i;
-    links.forEach((a,j)=>j===i?a.setAttribute("aria-current","location"):a.removeAttribute("aria-current"));
-    document.body.dataset.screen=screens[i].id;
+  // Each chapter owns its reading position. Wheel, swipe, keys and links
+  // all change one active chapter. No second scroll or timed input lock.
+  const screens=all(".screen"),links=all("nav a"),bar=document.querySelector("header");
+  const indexFromHash=()=>Math.max(0,screens.findIndex(s=>"#"+s.id===location.hash));
+  let active=-1,lastTurn=-Infinity;
+  function updateBar(){
+    bar.classList.toggle("scrolled",screens[active].scrollTop>2);
   }
-  updateNav();
-  addEventListener("scroll",updateNav,{passive:true});
-  addEventListener("resize",()=>{motion.release();updateNav()});
-  // One wheel gesture advances one full page. A tall publication page scrolls
-  // normally until its visible edge reaches the viewport.
-  let lastWheel=-Infinity,releaseAt=0,sum=0;
-  function move(direction){
-    const i=current(),r=screens[i].getBoundingClientRect();
-    if(direction===1&&r.bottom>innerHeight+3||direction===-1&&r.top< -3)return false;
-    const dest=screens[i+direction];
-    if(!dest)return false;
-    dest.scrollIntoView({block:direction===1||dest===screens[0]?"start":"end",behavior:reduce.matches||state.paused?"instant":"smooth"});
-    return true;
-  }
-  window.addEventListener("wheel",e=>{
-    if(panel.open||e.ctrlKey||e.shiftKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
-    const now=performance.now(),dy=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?innerHeight:1);
-    if(now<releaseAt||releaseAt>0&&now-lastWheel<135){
-      lastWheel=now;e.preventDefault();return;
+  function show(index,source="step"){
+    const next=screens[index],prev=screens[active];
+    if(!next)return;
+    if(index===active){
+      if(source==="link")next.scrollTo({top:0,behavior:state.paused?"instant":"smooth"});
+      return;
     }
-    releaseAt=0;
-    const r=screens[current()].getBoundingClientRect();
-    if(dy>0&&r.bottom>innerHeight+3||dy<0&&r.top< -3){sum=0;return}
-    if(now-lastWheel>180||Math.sign(dy)!==Math.sign(sum))sum=0;
-    lastWheel=now;sum+=dy;
+    const direction=index>active?1:-1;
+    const moveFocus=prev?.contains(document.activeElement);
+    motion.nav(links[active],links[index]);
+    motion.stop();
+    if(prev){
+      prev.style.setProperty("--offset",(-direction*28)+"px");
+      prev.classList.remove("current");
+      prev.inert=true;
+      links[active].removeAttribute("aria-current");
+    }
+    const now=performance.now();
+    next.classList.toggle("quick",now-lastTurn<450);
+    lastTurn=now;
+    active=index;
+    next.style.setProperty("--offset",(direction*32)+"px");
+    next.inert=false;
+    next.classList.add("current");
+    links[index].setAttribute("aria-current","location");
+    document.body.dataset.screen=next.id;
+    // Backward gestures land at the bottom of a long article. Menu links
+    // always open its heading. No adjustment is needed on a single screen.
+    next.scrollTop=source==="step"&&direction<0?next.scrollHeight:0;
+    updateBar();
+    if(moveFocus)next.focus({preventScroll:true});
+    if(source!=="history"){
+      const hash="#"+next.id;
+      if(location.hash!==hash)history[source==="link"?"pushState":"replaceState"](null,"",hash);
+    }
+    if(index>=1)for(const img of all('#playlist img[loading="lazy"]'))img.loading="eager";
+    window.dispatchEvent(new Event("viewchange"));
+  }
+  for(const s of screens){
+    s.inert=true;
+    s.tabIndex=-1;
+    s.addEventListener("scroll",()=>{if(s===screens[active])updateBar()},{passive:true});
+  }
+  for(const a of all('a[href^="#"]')){
+    const index=screens.findIndex(s=>"#"+s.id===a.hash);
+    if(index<0)continue;
+    a.addEventListener("click",e=>{
+      if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+      e.preventDefault();
+      show(index,"link");
+    });
+  }
+  addEventListener("hashchange",()=>show(indexFromHash(),"history"));
+  addEventListener("resize",updateBar);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)motion.stop()});
+  links.forEach(a=>a.removeAttribute("aria-current"));
+  show(indexFromHash(),"history");
+
+  function atEdge(s,dir){
+    if(s===screens[0]||s.scrollHeight-s.clientHeight<=8)return true;
+    return dir>0?s.scrollHeight-s.clientHeight-s.scrollTop<=2:s.scrollTop<=2;
+  }
+  // Group inertial tails only. Reversal, a fresh impulse, or continuing
+  // deliberate wheel notches can advance without waiting for a timeout.
+  let last=0,lastStep=-Infinity,delta=0,total=0,spent=false;
+  addEventListener("wheel",e=>{
+    if(panel.open||e.ctrlKey||e.shiftKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    const screen=screens[active],now=performance.now();
+    const y=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?innerHeight:1);
+    const dir=Math.sign(y),size=Math.abs(y),gap=now-last,age=now-lastStep;
+    const reverse=dir!==Math.sign(delta);
+    const impulse=size>=18&&size>Math.abs(delta)*1.65;
+    const sustained=size>=30&&size>=Math.abs(delta)*.96;
+    if(reverse||gap>120||age>205&&(gap>65||impulse)||age>440&&sustained){
+      total=0;
+      spent=false;
+    }
+    delta=y;last=now;
+    if(spent){e.preventDefault();return}
+    if(!atEdge(screen,dir)){
+      total=0;
+      if(!screen.contains(e.target)){
+        e.preventDefault();
+        screen.scrollBy({top:y});
+      }
+      return;
+    }
     e.preventDefault();
-    if(Math.abs(sum)<12)return;
-    if(move(Math.sign(sum)))releaseAt=now+(reduce.matches||state.paused?240:530);
-    sum=0;
+    total+=size;
+    if(total<16)return;
+    spent=true;
+    lastStep=now;
+    show(active+dir);
   },{passive:false});
   document.addEventListener("keydown",e=>{
-    if(panel.open||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
-    const dir={ArrowDown:1,PageDown:1,ArrowUp:-1,PageUp:-1}[e.key];
-    if(dir&&!e.repeat&&move(dir))e.preventDefault();
+    if(panel.open||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.defaultPrevented)return;
+    if(e.key===" "&&e.target.closest("a,button,input"))return;
+    const screen=screens[active];
+    const dir={ArrowDown:1,PageDown:1," ":1,ArrowUp:-1,PageUp:-1}[e.key];
+    const end={Home:0,End:screens.length-1}[e.key];
+    if(!dir&&end===undefined)return;
+    e.preventDefault();
+    if(dir&&!atEdge(screen,dir)){
+      const distance=e.key.startsWith("Arrow")?64:screen.clientHeight*.8;
+      screen.scrollBy({top:dir*distance,behavior:state.paused?"instant":"smooth"});
+    }else if(!e.repeat)show(end??active+dir,end===undefined?"step":"link");
+  });
+
+  // Keep native vertical reading and pinch zoom. A swipe must start at the
+  // relevant edge to leave a long page. Only the artwork takes side swipes.
+  let touch=null,suppressClick=0;
+  const cover=$("cover");
+  document.addEventListener("touchstart",e=>{
+    touch=null;
+    if(e.touches.length!==1||panel.open||window.visualViewport?.scale>1)return;
+    const p=e.touches[0],s=screens[active];
+    touch={x:p.clientX,y:p.clientY,index:active,up:atEdge(s,-1),down:atEdge(s,1),cover:cover.contains(e.target)};
+    suppressClick=0;
+  },{passive:true});
+  document.addEventListener("touchcancel",()=>{touch=null},{passive:true});
+  document.addEventListener("touchend",e=>{
+    const start=touch;
+    touch=null;
+    if(!start||start.index!==active||panel.open||e.touches.length)return;
+    const p=e.changedTouches[0],dx=start.x-p.clientX,dy=start.y-p.clientY;
+    if(start.cover&&Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.5){
+      suppressClick=performance.now()+450;
+      choose(selected+Math.sign(dx));
+    }else if(Math.abs(dy)>Math.max(48,Math.abs(dx)*1.35)&&(dy>0?start.down:start.up)){
+      show(active+Math.sign(dy));
+    }
+  },{passive:true});
+  cover.addEventListener("click",e=>{
+    if(e.detail&&performance.now()<suppressClick)e.preventDefault();
   });
   // A small spin lattice marks the publication section.
   const lattice=$("lattice");
@@ -534,5 +527,4 @@
     s.setAttribute("stroke",flip?"currentColor":"#98a1a8");s.setAttribute("stroke-width",flip?"2":"1.6");
     lattice.append(s);
   }
-  motion.observe();
 })();

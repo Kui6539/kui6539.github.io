@@ -48,8 +48,8 @@
     raf=requestAnimationFrame(travel);
   }
   function sync(){
-    const {paused,covered}=view();
-    const active=!document.hidden&&!covered&&homeVisible;
+    const {paused,covered,screen}=view();
+    const active=screen==="home"&&!document.hidden&&!covered&&homeVisible;
     home.classList.toggle("idle",!active);
     coast.activate(active,paused);
     cancelAnimationFrame(raf);raf=stamp=0;

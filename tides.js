@@ -115,7 +115,7 @@
   function sync(){
     cancelAnimationFrame(frame);frame=stamp=0;
     const view=window.aoiView?.()||{};
-    if(!visible||document.hidden||view.covered)return;
+    if(view.screen!=="contact"||!visible||document.hidden||view.covered)return;
     const color=getComputedStyle(document.documentElement).getPropertyValue("--yellow").trim();
     const rgb=/^#[0-9a-f]{6}$/i.test(color)?color.slice(1).match(/../g).map(hex=>parseInt(hex,16)).join(","):"255,235,0";
     if(accent!==rgb){accent=rgb;dirty=true}
